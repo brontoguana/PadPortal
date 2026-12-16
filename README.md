@@ -18,6 +18,7 @@
   <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 and 11">
   <img src="https://img.shields.io/badge/controllers-DualSense%20%7C%20DualSense%20Edge%20%7C%20DualShock%204-003791" alt="Supported controllers">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
+  <a href="https://brontoguana.github.io/PadPortal/"><img src="https://img.shields.io/badge/website-PadPortal-9648f0" alt="Website"></a>
 </p>
 
 <p align="center">

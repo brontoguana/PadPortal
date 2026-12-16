@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PS5 Controller for Minecraft Bedrock on PC – PadPortal (free, 2 clicks)</title>
+<meta name="description" content="PS5 or PS4 controller not working in Minecraft Bedrock on Windows? PadPortal is a free app that makes your DualSense, DualSense Edge or DualShock 4 work in Minecraft Bedrock in two clicks. No DS4Windows, no Steam.">
+<link rel="canonical" href="https://brontoguana.github.io/PadPortal/">
+<link rel="icon" type="image/png" href="logo.png">
+<meta name="theme-color" content="#100e18">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PadPortal">
+<meta property="og:title" content="Use a PS5 controller with Minecraft Bedrock on PC – PadPortal">
+<meta property="og:description" content="Free Windows app that makes DualSense and DualShock 4 controllers work in Minecraft Bedrock. Two clicks, no DS4Windows, Steam untouched.">
+<meta property="og:url" content="https://brontoguana.github.io/PadPortal/">
+<meta property="og:image" content="https://brontoguana.github.io/PadPortal/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "PadPortal",
+  "operatingSystem": "Windows 10, Windows 11",
+  "applicationCategory": "GameApplication",
+  "description": "Makes PS5 (DualSense, DualSense Edge) and PS4 (DualShock 4) controllers work in Minecraft: Bedrock Edition on Windows PC by mirroring them to a virtual Xbox controller while the game runs.",
+  "downloadUrl": "https://github.com/brontoguana/PadPortal/releases/latest/download/PadPortal.exe",
+  "url": "https://brontoguana.github.io/PadPortal/",
+  "license": "https://opensource.org/licenses/MIT",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "Why doesn't my PS5 controller work in Minecraft Bedrock on PC?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Minecraft: Bedrock Edition on Windows only reliably supports Xbox (XInput) controllers. A DualSense or DualShock 4 shows up in Windows but Minecraft ignores it. PadPortal fixes this by showing Minecraft a virtual Xbox controller that copies your PlayStation controller."}},
+    {"@type": "Question", "name": "Why doesn't adding Minecraft to Steam fix it?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Minecraft Bedrock is an Xbox app / Microsoft Store game. When launched from Steam it immediately hands off to a protected copy of itself, so Steam loses track of it and Steam Input stops translating the controller."}},
+    {"@type": "Question", "name": "Does PadPortal affect Steam or my other games?",
+     "acceptedAnswer": {"@type": "Answer", "text": "No. PadPortal never hides or remaps your controller and only runs while a game you added is open. When the game closes, PadPortal exits by itself."}},
+    {"@type": "Question", "name": "Do I need DS4Windows?",
+     "acceptedAnswer": {"@type": "Answer", "text": "No. PadPortal replaces DS4Windows for this. It is a single small app with no profiles or .NET runtime. It only needs the free ViGEmBus driver, which it installs for you."}},
+    {"@type": "Question", "name": "Does it work with Minecraft Java Edition?",
+     "acceptedAnswer": {"@type": "Answer", "text": "No. Java Edition has no controller support at all, so use a controller mod such as Controlify or MidnightControls instead."}},
+    {"@type": "Question", "name": "Is PadPortal free and safe?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. PadPortal is free and open source under the MIT license, and the full source code is on GitHub. Windows may show a SmartScreen warning because the app is new and unsigned; click More info, then Run anyway."}}
+  ]
+}
+</script>
+
+<style>
+  :root {
+    --bg: #100e18; --card: #1b1827; --card-hi: #252135; --text: #ece9f6; --muted: #9690ac;
+    --accent: #9648f0; --accent-hi: #b070ff; --good: #58d68d; --ps: #2878ff; --line: #2e2a40;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent-hi); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: var(--text); text-decoration: none; }
+  .brand img { width: 36px; height: 36px; }
+  .top nav a { color: var(--muted); text-decoration: none; margin-left: 22px; font-size: 15px; }
+  .top nav a:hover { color: var(--text); }
+
+  .hero {
+    display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 48px; align-items: center;
+    padding: 48px 0 64px;
+  }
+  .hero > * { min-width: 0; }
+  .eyebrow { color: var(--accent-hi); font-weight: 600; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; }
+  h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.1; margin: 12px 0 18px; letter-spacing: -0.02em; }
+  h1 .ps { color: var(--ps); }
+  .lede { color: var(--muted); font-size: 19px; margin: 0 0 30px; max-width: 34em; }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; padding: 15px 26px; border-radius: 12px;
+    font-weight: 700; font-size: 17px; text-decoration: none; transition: transform .1s, background .15s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 8px 30px rgba(150, 72, 240, .35); }
+  .btn-primary:hover { background: var(--accent-hi); transform: translateY(-1px); }
+  .btn-ghost { color: var(--text); border: 1px solid var(--line); }
+  .btn-ghost:hover { background: var(--card); }
+  .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
+  .shot { justify-self: center; }
+  .shot img {
+    width: 100%; height: auto; max-width: 400px; border-radius: 16px; display: block;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px var(--line);
+  }
+
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(26px, 3.4vw, 34px); line-height: 1.2; margin: 0 0 14px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 32px; max-width: 46em; }
+
+  .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; counter-reset: s; }
+  .steps li { background: var(--card); border-radius: 14px; padding: 22px; counter-increment: s; }
+  .steps li::before {
+    content: counter(s); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+    background: var(--accent); color: #fff; font-weight: 700; margin-bottom: 14px;
+  }
+  .steps b { display: block; margin-bottom: 4px; }
+  .steps span { color: var(--muted); font-size: 15px; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--card); border-radius: 14px; padding: 24px; }
+  .card h3 { margin: 0 0 8px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 14px; overflow: hidden; font-size: 15px; }
+  th, td { text-align: left; padding: 14px 18px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: var(--card-hi); }
+  tr:last-child td { border-bottom: 0; }
+  tr.win td { background: rgba(150, 72, 240, .12); }
+  .yes { color: var(--good); font-weight: 600; }
+  .no { color: #ff6b6b; font-weight: 600; }
+  .table-wrap { overflow-x: auto; border-radius: 14px; }
+
+  .pads { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .pill { background: var(--card-hi); border-radius: 999px; padding: 8px 16px; font-size: 15px; }
+
+  details { background: var(--card); border-radius: 12px; padding: 0 22px; margin-bottom: 12px; }
+  summary { cursor: pointer; padding: 18px 0; font-weight: 600; list-style: none; position: relative; padding-right: 30px; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "+"; position: absolute; right: 0; top: 14px; font-size: 24px; color: var(--muted); }
+  details[open] summary::after { content: "–"; }
+  details p { margin: 0 0 18px; color: var(--muted); }
+
+  .final { text-align: center; }
+  .final .cta { justify-content: center; }
+
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; color: var(--muted); font-size: 13px; }
+  footer a { color: var(--muted); }
+
+  @media (max-width: 860px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 24px; }
+    .shot img { max-width: 300px; }
+    .steps { grid-template-columns: 1fr 1fr; }
+    .cards { grid-template-columns: 1fr; }
+    .top nav a:not(:last-child) { display: none; }
+  }
+  @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="logo.png" alt="" width="36" height="36">PadPortal</a>
+    <nav>
+      <a href="#how">How it works</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/brontoguana/PadPortal">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <div class="eyebrow">Free · Windows 10 &amp; 11 · Open source</div>
+        <h1>Use a <span class="ps">PS5 controller</span> with Minecraft Bedrock on PC</h1>
+        <p class="lede">
+          Minecraft: Bedrock Edition on Windows ignores PlayStation controllers. PadPortal fixes it in two clicks:
+          your DualSense, DualSense Edge or DualShock 4 just works. No DS4Windows, no Steam tricks.
+        </p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://github.com/brontoguana/PadPortal/releases/latest/download/PadPortal.exe">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></svg>
+            Download PadPortal
+          </a>
+          <a class="btn btn-ghost" href="#how">How it works</a>
+        </div>
+        <p class="fine">PadPortal.exe · 6.5 MB · no installer, no account</p>
+      </div>
+      <div class="shot">
+        <img src="screenshot.png" width="754" height="900"
+             alt="PadPortal window showing a connected PS5 DualSense Edge controller and Minecraft Launcher ready to add">
+      </div>
+    </div>
+
+    <section id="setup">
+      <h2>How to set up your PS5 controller for Minecraft Bedrock</h2>
+      <p class="sub">About a minute, once. After that you just play.</p>
+      <ol class="steps">
+        <li><b>Download &amp; open</b><span>Run PadPortal.exe. If Windows says “Windows protected your PC”, click More info → Run anyway.</span></li>
+        <li><b>Install driver</b><span>One click and one Windows “Yes”. Installs the free ViGEmBus controller driver.</span></li>
+        <li><b>Add Minecraft</b><span>Turn on your controller (USB or Bluetooth) and click Add next to Minecraft Launcher.</span></li>
+        <li><b>Play</b><span>Start → <i>Minecraft Launcher (Controller)</i>. Your PS5 controller now works in Bedrock.</span></li>
+      </ol>
+    </section>
+
+    <section id="how">
+      <h2>Why your PS5 controller doesn't work in Minecraft Bedrock</h2>
+      <p class="sub">
+        Bedrock on Windows only really understands Xbox controllers. Windows can see your DualSense perfectly well,
+        but Minecraft ignores it. PadPortal sits in between while you play:
+      </p>
+      <div class="cards">
+        <div class="card">
+          <h3>🎮 Looks like an Xbox pad</h3>
+          <p>While Minecraft is open, PadPortal copies your PlayStation controller onto a virtual Xbox controller, which Bedrock picks up instantly.</p>
+        </div>
+        <div class="card">
+          <h3>⏻ Only on while you play</h3>
+          <p>It starts with the game, follows the hand-off from the Minecraft Launcher to Bedrock, and exits 10 seconds after you quit.</p>
+        </div>
+        <div class="card">
+          <h3>✅ Steam stays untouched</h3>
+          <p>Your real controller is never hidden or remapped, so Steam Input and your other games keep working exactly as before.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="compare">
+      <h2>PadPortal vs DS4Windows vs Steam</h2>
+      <p class="sub">The usual fixes for a PS5 controller on Minecraft Bedrock PC, compared.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th></th><th>Works with Minecraft Bedrock</th><th>Leaves Steam alone</th><th>Setup</th></tr></thead>
+          <tbody>
+            <tr><td>Steam “Add a non-Steam game”</td><td class="no">No: Steam loses track of Xbox app games</td><td class="yes">Yes</td><td>Medium</td></tr>
+            <tr><td>DS4Windows</td><td class="yes">Yes</td><td>Only if you're careful: runs all the time and can hide your controller</td><td>Profiles, .NET, drivers, settings</td></tr>
+            <tr class="win"><td><b>PadPortal</b></td><td class="yes">Yes</td><td class="yes">Yes, always</td><td><b>Two clicks</b></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="controllers">
+      <h2>Supported controllers</h2>
+      <p class="sub">USB cable or Bluetooth. Buttons map by position: ✕ is A, ○ is B, □ is X, △ is Y, and the triggers stay analog.</p>
+      <div class="pads">
+        <span class="pill">PS5 DualSense</span>
+        <span class="pill">PS5 DualSense Edge</span>
+        <span class="pill">PS4 DualShock 4</span>
+      </div>
+    </section>
+
+    <section id="faq">
+      <h2>Questions</h2>
+      <details><summary>Why doesn't my PS5 controller work in Minecraft Bedrock on PC?</summary>
+        <p>Minecraft: Bedrock Edition on Windows only reliably supports Xbox (XInput) controllers. A DualSense or DualShock 4 shows up in Windows, but Minecraft ignores it. PadPortal shows Minecraft a virtual Xbox controller that copies your PlayStation controller.</p></details>
+      <details><summary>Why doesn't adding Minecraft to Steam fix it?</summary>
+        <p>Bedrock is an Xbox app / Microsoft Store game. When Steam launches it, it immediately hands off to a protected copy of itself, Steam loses track of it, and Steam Input stops translating your controller.</p></details>
+      <details><summary>Does PadPortal affect Steam or my other games?</summary>
+        <p>No. It never hides or remaps your controller and only runs while a game you added is open. When the game closes, PadPortal exits by itself.</p></details>
+      <details><summary>Do I need DS4Windows?</summary>
+        <p>No. PadPortal replaces it for this: one small app with no profiles and no .NET runtime. It only needs the free ViGEmBus driver, which it installs for you.</p></details>
+      <details><summary>Does it work with Minecraft Java Edition?</summary>
+        <p>No. Java Edition has no controller support at all, so a virtual Xbox controller can't help. Use a controller mod such as Controlify or MidnightControls instead.</p></details>
+      <details><summary>Can I use it with other games?</summary>
+        <p>Yes. Click “Add another game…” and pick any game from your Start menu that supports Xbox controllers but not PlayStation ones.</p></details>
+      <details><summary>Is it free and safe?</summary>
+        <p>Yes. PadPortal is free and open source (MIT), and all the code is <a href="https://github.com/brontoguana/PadPortal">on GitHub</a>. Windows may show a SmartScreen warning because the app is new and unsigned.</p></details>
+    </section>
+
+    <section class="final">
+      <h2>Grab your controller and play</h2>
+      <p class="sub" style="margin-left:auto;margin-right:auto">Free, open source, and gone the moment you stop playing.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/brontoguana/PadPortal/releases/latest/download/PadPortal.exe">Download PadPortal</a>
+        <a class="btn btn-ghost" href="https://github.com/brontoguana/PadPortal">View on GitHub</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    PadPortal is an independent project and is not affiliated with or endorsed by Mojang, Microsoft or Sony.
+    Minecraft is a trademark of Mojang Synergies AB. PlayStation, DualSense and DualShock are trademarks of Sony
+    Interactive Entertainment Inc. Xbox is a trademark of Microsoft Corporation.
+    · <a href="https://github.com/brontoguana/PadPortal/blob/main/LICENSE">MIT license</a>
+  </footer>
+</div>
+
+</body>
+</html>
