@@ -67,6 +67,8 @@ That's it. When you close Minecraft, PadPortal switches itself off. Nothing stay
 - **When you launch it**, PadPortal mirrors each PlayStation controller onto its own virtual Xbox controller,
   starts the game exactly as Windows normally would, and **follows the game**, including the hand-off from the
   Minecraft Launcher to Bedrock itself.
+- **While you play**, rumble from the game is passed back to your controller, and the lightbar (plus the
+  player lights on a DualSense) shows which player you are.
 - **When the game closes**, it removes the virtual controller and exits.
 
 Your real controller is opened in *shared* mode and is never hidden, remapped or reconfigured, so
@@ -91,13 +93,20 @@ Buttons map by position, so everything is where your thumbs expect:
 | □ Square | X | | L3 / R3 | Left / right stick click |
 | △ Triangle | Y | | Options | Start (Menu) |
 | D-pad | D-pad | | Create / touchpad click | Back (View) |
-| PS button | Guide | | | |
+| PS button | Nothing by default (optional: Xbox Guide) | | | |
+
+The PS button is off by default because Windows opens Xbox Game Bar when it sees the Xbox button. Tick
+*PS button acts as the Xbox button* at the bottom of the PadPortal window if you want it.
 
 ### Other games
 
-PadPortal works with any game that supports Xbox controllers but not PlayStation ones. Click
-**Add another game...** and pick it from your Start menu. Steam games aren't listed, because Steam already
-handles PlayStation controllers for those.
+PadPortal is built for Minecraft first, but works with any game that supports Xbox controllers and not
+PlayStation ones. Click **Add another game...** and pick it from your Start menu.
+
+- Don't add games that already support PlayStation controllers: they'd see your controller twice.
+- Steam games don't need PadPortal, because Steam already handles PlayStation controllers for those.
+- Games started through a launcher (EA app, Ubisoft Connect, Battle.net, Epic, GOG Galaxy) work: PadPortal
+  follows the game, and switches off when the game closes even if the launcher stays open.
 
 ## FAQ
 
@@ -118,10 +127,26 @@ such as Controlify or MidnightControls instead.
 Open PadPortal and check the live controller view. If you also run DS4Windows or similar, close it while you play
 through PadPortal. *Open log* at the bottom of the window shows what PadPortal did.
 
+**Does rumble work?**
+Yes. When the game rumbles its Xbox controller, PadPortal passes it to your DualSense or DualShock 4.
+(DualSense adaptive triggers and haptics aren't used: Bedrock only knows about Xbox rumble.)
+
+**ViGEmBus isn't developed any more. Is that a problem?**
+Its author has retired it, but it's still the standard signed driver for virtual Xbox controllers and works
+on current Windows 10 and 11. PadPortal installs its final release (1.22.0) and checks the download's SHA-256
+before running it. If Windows ever stops supporting it, PadPortal will need a new approach, and this page will
+say so.
+
+**A Minecraft update broke it.**
+PadPortal relies on Bedrock only understanding Xbox controllers. If an update changes that (for example, if
+Bedrock starts supporting PlayStation controllers itself, so it sees two), please
+[open an issue](https://github.com/brontoguana/PadPortal/issues/new/choose) with your Minecraft version.
+
 **How do I uninstall?**
-In PadPortal, click **Remove** on each game. Then delete `%LOCALAPPDATA%\Programs\PadPortal`,
-`%LOCALAPPDATA%\PadPortal` and the *PadPortal* Start menu entry. The driver can be removed from
-*Settings → Apps* (*ViGEm Bus Driver*) if nothing else uses it.
+Click **Uninstall PadPortal...** at the bottom of the PadPortal window, or remove *PadPortal* from
+*Settings → Apps*. This removes the "(Controller)" shortcuts, PadPortal's settings and the app itself. The
+ViGEmBus driver stays, because other controller apps use it too: remove *Nefarius Virtual Gamepad Emulation Bus
+Driver* from *Settings → Apps* if nothing else needs it.
 
 ## Command line
 
@@ -131,6 +156,8 @@ PadPortal.exe --play <app id>  what the "(Controller)" shortcuts run
 PadPortal.exe --wrap <app id>  create a "(Controller)" shortcut without the window
 PadPortal.exe --list-apps      list Start menu apps and their ids
 PadPortal.exe --probe          print live controller input for 20 seconds
+PadPortal.exe --bridge [secs]  switch the virtual Xbox controller on without a game (testing)
+PadPortal.exe --uninstall      remove PadPortal (what Settings → Apps runs)
 ```
 
 ## Building from source
@@ -158,5 +185,6 @@ MIT. See [LICENSE](LICENSE).
 
 <sub>PadPortal is an independent project and is not affiliated with or endorsed by Mojang, Microsoft or Sony.
 Minecraft is a trademark of Mojang Synergies AB. PlayStation, DualSense and DualShock are trademarks of Sony
-Interactive Entertainment Inc. Xbox is a trademark of Microsoft Corporation. PadPortal does not include any
-of their artwork: game icons are read from games already installed on your PC.</sub>
+Interactive Entertainment Inc. Xbox is a trademark of Microsoft Corporation. PadPortal does not ship any of
+their artwork. The shortcut icons (including the Minecraft grass block in the screenshot) are made on your PC
+from games you already have installed.</sub>

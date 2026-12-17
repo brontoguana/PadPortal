@@ -17,6 +17,10 @@ use windows::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
+use windows::Win32::System::Registry::{
+    HKEY, HKEY_CURRENT_USER, KEY_WRITE, REG_DWORD, REG_OPTION_NON_VOLATILE, REG_SZ, RegCloseKey, RegCreateKeyExW,
+    RegDeleteTreeW, RegSetValueExW,
+};
 use windows::Win32::System::Threading::{
     CreateMutexW, GetExitCodeProcess, GetProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     QueryFullProcessImageNameW, ReleaseMutex, WaitForSingleObject,
@@ -27,7 +31,9 @@ use windows::Win32::UI::Shell::{
     SHCreateItemFromParsingName, SHELLEXECUTEINFOW, SHGetKnownFolderItem, SHGetKnownFolderPath, SIGDN_NORMALDISPLAY,
     SIGDN_PARENTRELATIVEPARSING, SIIGBF_BIGGERSIZEOK, SIIGBF_ICONONLY, ShellExecuteExW, ShellLink,
 };
-use windows::Win32::UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, MessageBoxW, SW_SHOWNORMAL};
+use windows::Win32::UI::WindowsAndMessaging::{
+    IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MessageBoxW, SW_SHOWNORMAL,
+};
 use windows::core::{GUID, HSTRING, Interface, PCWSTR, PWSTR};
 
 /// Initialise COM (STA) for the calling thread. Safe to call repeatedly.
@@ -361,6 +367,62 @@ pub fn message_box(title: &str, text: &str, warning: bool) {
     unsafe {
         MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(title), MB_OK | icon);
     }
+}
+
+/// Yes/No question; true if the user picked Yes.
+pub fn confirm(title: &str, text: &str) -> bool {
+    unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(title), MB_YESNO | MB_ICONQUESTION) == IDYES }
+}
+
+/// Create/overwrite a key under HKEY_CURRENT_USER with the given values.
+pub fn write_user_reg_key(subkey: &str, strings: &[(&str, String)], dwords: &[(&str, u32)]) -> Result<(), String> {
+    unsafe {
+        let mut key = HKEY::default();
+        let r = RegCreateKeyExW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(subkey),
+            None,
+            PCWSTR::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_WRITE,
+            None,
+            &mut key,
+            None,
+        );
+        if r.is_err() {
+            return Err(format!("registry error {}", r.0));
+        }
+        for (name, value) in strings {
+            let wide: Vec<u16> = value.encode_utf16().chain(std::iter::once(0)).collect();
+            let bytes = std::slice::from_raw_parts(wide.as_ptr() as *const u8, wide.len() * 2);
+            let _ = RegSetValueExW(key, &HSTRING::from(*name), None, REG_SZ, Some(bytes));
+        }
+        for (name, value) in dwords {
+            let _ = RegSetValueExW(key, &HSTRING::from(*name), None, REG_DWORD, Some(&value.to_le_bytes()));
+        }
+        let _ = RegCloseKey(key);
+    }
+    Ok(())
+}
+
+pub fn delete_user_reg_key(subkey: &str) {
+    unsafe {
+        let _ = RegDeleteTreeW(HKEY_CURRENT_USER, &HSTRING::from(subkey));
+    }
+}
+
+/// Delete `file` (and then the folder `dir`, if empty) a few seconds after this process exits.
+pub fn delete_after_exit(file: &Path, dir: &Path) {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let comspec = std::env::var("ComSpec").unwrap_or_else(|_| "cmd.exe".into());
+    let script =
+        format!("/d /c ping -n 4 127.0.0.1 >nul & del /f /q \"{}\" & rmdir \"{}\"", file.display(), dir.display());
+    let _ = std::process::Command::new(comspec)
+        .raw_arg(script)
+        .current_dir(std::env::temp_dir())
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
 }
 
 /// Let `padportal.exe --something` print to the terminal it was started from.

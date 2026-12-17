@@ -10,10 +10,10 @@
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-use crate::controller::Bridge;
+use crate::controller::{Bridge, BridgeOptions};
 use crate::watch::GameWatch;
 use crate::win::{self, NamedMutex, StartApp};
-use crate::{driver, log};
+use crate::{driver, log, store};
 
 const BRIDGE_MUTEX: &str = "Local\\PadPortal.Bridge";
 /// How long the game may take to show up after launching.
@@ -42,6 +42,7 @@ pub fn run(app_id: &str) -> i32 {
         return 2;
     }
 
+    let opts = BridgeOptions { ps_as_guide: store::load_settings().ps_button_as_guide };
     let mut watch = GameWatch::for_app(&app);
     log::line(&format!("Watching {}", watch.describe()));
 
@@ -57,7 +58,7 @@ pub fn run(app_id: &str) -> i32 {
             && m.try_own(0)
         {
             *owns = true;
-            match Bridge::start() {
+            match Bridge::start(opts) {
                 Ok(b) => {
                     log::line("Controller bridge on.");
                     *bridge = Some(b);

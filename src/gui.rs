@@ -30,6 +30,14 @@ const WARN: Color32 = Color32::from_rgb(255, 184, 77);
 const BAD: Color32 = Color32::from_rgb(255, 107, 107);
 const PS_BLUE: Color32 = Color32::from_rgb(40, 120, 255);
 
+pub const UNINSTALL_QUESTION: &str = "Remove PadPortal from this PC?\n\n\
+This deletes your \"(Controller)\" shortcuts, PadPortal's Start menu entry, its settings and the app itself. \
+Your games aren't touched.\n\n\
+The ViGEmBus driver stays installed because other controller apps use it too. \
+You can remove it from Settings > Apps (\"Nefarius Virtual Gamepad Emulation Bus Driver\").";
+
+pub const UNINSTALL_DONE: &str = "PadPortal has been removed.";
+
 pub fn run() -> eframe::Result {
     let exe = store::install_self();
     let logo = icon::logo(64);
@@ -80,6 +88,7 @@ struct PadPortal {
 
     search: String,
     show_all: bool,
+    settings: store::Settings,
     toast: Option<(String, Instant, bool)>,
 }
 
@@ -126,6 +135,7 @@ impl PadPortal {
             busy_wrapping: None,
             search: String::new(),
             show_all: false,
+            settings: store::load_settings(),
             toast: None,
         }
     }
@@ -531,7 +541,8 @@ impl PadPortal {
                 });
                 ui.label(
                     RichText::new(
-                        "Steam games aren't listed: Steam already supports PlayStation controllers for those.",
+                        "Only add games that don't already work with your PlayStation controller, or the game \
+                         may see it twice. Steam games don't need PadPortal: Steam already handles them.",
                     )
                     .size(12.0)
                     .color(MUTED),
@@ -593,9 +604,29 @@ impl PadPortal {
             .size(12.0)
             .color(MUTED),
         );
+        let mut s = self.settings.clone();
+        ui.checkbox(
+            &mut s.ps_button_as_guide,
+            RichText::new("PS button acts as the Xbox button (in Windows this opens Xbox Game Bar)")
+                .size(12.0)
+                .color(MUTED),
+        );
+        if s != self.settings {
+            store::save_settings(&s);
+            self.settings = s;
+            self.toast("Saved. Applies the next time you start a game.".into(), false);
+        }
         ui.horizontal(|ui| {
             if ui.link(RichText::new("Open log").size(12.0).color(ACCENT_HI)).clicked() {
                 let _ = std::process::Command::new("notepad.exe").arg(store::data_dir().join("padportal.log")).spawn();
+            }
+            ui.label(RichText::new("·").size(12.0).color(MUTED));
+            if ui.link(RichText::new("Uninstall PadPortal...").size(12.0).color(ACCENT_HI)).clicked()
+                && win::confirm("Uninstall PadPortal", UNINSTALL_QUESTION)
+            {
+                store::uninstall();
+                win::message_box("PadPortal", UNINSTALL_DONE, false);
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
             }
             ui.label(RichText::new(format!("v{}", env!("CARGO_PKG_VERSION"))).size(12.0).color(MUTED));
         });

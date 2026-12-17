@@ -86,7 +86,89 @@ pub fn install_self() -> PathBuf {
         let _ =
             win::create_shortcut(&lnk, &exe, "", &exe, "Set up PlayStation controllers for Minecraft and other games");
     }
+    register_uninstaller(&exe);
     exe
+}
+
+// ---------------------------------------------------------------------------
+// Settings
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct Settings {
+    /// Send the PS button to games as the Xbox Guide button. Off by default because
+    /// Windows uses Guide to open Xbox Game Bar, which surprises people mid-game.
+    pub ps_button_as_guide: bool,
+}
+
+fn settings_file() -> PathBuf {
+    data_dir().join("settings.json")
+}
+
+pub fn load_settings() -> Settings {
+    std::fs::read(settings_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+pub fn save_settings(s: &Settings) {
+    if let Ok(json) = serde_json::to_vec_pretty(s) {
+        let _ = std::fs::write(settings_file(), json);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Uninstall
+// ---------------------------------------------------------------------------
+
+const UNINSTALL_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PadPortal";
+
+/// List PadPortal in Settings > Apps so it can be removed like any other program.
+fn register_uninstaller(exe: &Path) {
+    let exe_s = exe.display().to_string();
+    let size_kb = std::fs::metadata(exe).map(|m| (m.len() / 1024) as u32).unwrap_or(0);
+    let install_dir = exe.parent().map(|d| d.display().to_string()).unwrap_or_default();
+    let strings = [
+        ("DisplayName", APP_NAME.to_string()),
+        ("DisplayVersion", env!("CARGO_PKG_VERSION").to_string()),
+        ("Publisher", APP_NAME.to_string()),
+        ("DisplayIcon", exe_s.clone()),
+        ("InstallLocation", install_dir),
+        ("UninstallString", format!("\"{exe_s}\" --uninstall")),
+        ("URLInfoAbout", env!("CARGO_PKG_REPOSITORY").to_string()),
+    ];
+    let dwords = [("NoModify", 1u32), ("NoRepair", 1), ("EstimatedSize", size_kb)];
+    let _ = win::write_user_reg_key(UNINSTALL_KEY, &strings, &dwords);
+}
+
+/// Remove everything PadPortal added: the "(Controller)" shortcuts, its own Start menu
+/// entry, the Settings > Apps entry, settings/icons/log, and the installed copy of the app.
+/// The ViGEmBus driver is left alone (other controller apps use it too).
+/// Returns true if the app itself will be deleted a moment after this process exits.
+pub fn uninstall() -> bool {
+    for w in load_wraps() {
+        remove_file_quiet(&w.shortcut);
+    }
+    if let Some(programs) = win::start_menu_programs() {
+        remove_file_quiet(&programs.join("PadPortal.lnk"));
+    }
+    win::delete_user_reg_key(UNINSTALL_KEY);
+    let _ = std::fs::remove_dir_all(local_app_data().join(APP_NAME));
+
+    let installed = installed_exe();
+    let current = std::env::current_exe().unwrap_or_default();
+    let running_installed =
+        current.canonicalize().ok().zip(installed.canonicalize().ok()).map(|(a, b)| a == b).unwrap_or(false);
+    if !running_installed {
+        let _ = std::fs::remove_file(&installed);
+        if let Some(dir) = installed.parent() {
+            let _ = std::fs::remove_dir(dir);
+        }
+        return false;
+    }
+    // A running exe can't delete itself: ask a hidden cmd to do it once we've exited.
+    let dir = installed.parent().map(Path::to_path_buf).unwrap_or_default();
+    win::delete_after_exit(&installed, &dir);
+    true
 }
 
 pub fn safe_file_name(name: &str) -> String {

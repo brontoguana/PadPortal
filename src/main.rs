@@ -7,6 +7,7 @@
 //! `PadPortal.exe --probe`       print live controller input (troubleshooting)
 //! `PadPortal.exe --list-apps`   print Start menu apps and their ids (troubleshooting)
 //! `PadPortal.exe --wrap <id>`   create a "(Controller)" shortcut without opening the window
+//! `PadPortal.exe --uninstall`   remove PadPortal (what Settings > Apps runs)
 
 mod controller;
 mod driver;
@@ -30,7 +31,8 @@ fn main() {
             // --bridge [seconds]: switch the virtual Xbox controller on without a game (testing).
             win::attach_parent_console();
             let secs: u64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(30);
-            match controller::Bridge::start() {
+            let opts = controller::BridgeOptions { ps_as_guide: store::load_settings().ps_button_as_guide };
+            match controller::Bridge::start(opts) {
                 Ok(b) => {
                     println!("Bridge on for {secs}s");
                     std::thread::sleep(std::time::Duration::from_secs(secs));
@@ -48,6 +50,12 @@ fn main() {
             win::attach_parent_console();
             for a in win::list_start_apps() {
                 println!("{}\t{}\t{}", a.name, a.id, a.target.map(|t| t.display().to_string()).unwrap_or_default());
+            }
+        }
+        Some("--uninstall") => {
+            if win::confirm("Uninstall PadPortal", gui::UNINSTALL_QUESTION) {
+                store::uninstall();
+                win::message_box("PadPortal", gui::UNINSTALL_DONE, false);
             }
         }
         Some("--wrap") => {

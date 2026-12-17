@@ -49,7 +49,11 @@
     {"@type": "Question", "name": "Does it work with Minecraft Java Edition?",
      "acceptedAnswer": {"@type": "Answer", "text": "No. Java Edition has no controller support at all, so use a controller mod such as Controlify or MidnightControls instead."}},
     {"@type": "Question", "name": "Is PadPortal free and safe?",
-     "acceptedAnswer": {"@type": "Answer", "text": "Yes. PadPortal is free and open source under the MIT license, and the full source code is on GitHub. Windows may show a SmartScreen warning because the app is new and unsigned; click More info, then Run anyway."}}
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. PadPortal is free and open source under the MIT license, and the full source code is on GitHub. Windows may show a SmartScreen warning because the app is new and unsigned; click More info, then Run anyway."}},
+    {"@type": "Question", "name": "Does rumble work with a PS5 controller in Minecraft Bedrock?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. When Minecraft rumbles its Xbox controller, PadPortal passes the rumble to your DualSense or DualShock 4, and the lightbar shows your player number."}},
+    {"@type": "Question", "name": "How do I uninstall PadPortal?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Click Uninstall PadPortal at the bottom of the PadPortal window, or remove PadPortal from Settings > Apps. The ViGEmBus driver stays installed for other apps; remove it from Settings > Apps if nothing else uses it."}}
   ]
 }
 </script>
@@ -239,7 +243,7 @@
 
     <section id="controllers">
       <h2>Supported controllers</h2>
-      <p class="sub">USB cable or Bluetooth. Buttons map by position: ✕ is A, ○ is B, □ is X, △ is Y, and the triggers stay analog.</p>
+      <p class="sub">USB cable or Bluetooth. Buttons map by position: ✕ is A, ○ is B, □ is X, △ is Y, the triggers stay analog, and rumble works.</p>
       <div class="pads">
         <span class="pill">PS5 DualSense</span>
         <span class="pill">PS5 DualSense Edge</span>
@@ -260,7 +264,13 @@
       <details><summary>Does it work with Minecraft Java Edition?</summary>
         <p>No. Java Edition has no controller support at all, so a virtual Xbox controller can't help. Use a controller mod such as Controlify or MidnightControls instead.</p></details>
       <details><summary>Can I use it with other games?</summary>
-        <p>Yes. Click “Add another game…” and pick any game from your Start menu that supports Xbox controllers but not PlayStation ones.</p></details>
+        <p>Yes. Click “Add another game…” and pick any game from your Start menu that supports Xbox controllers but not PlayStation ones. Don't add games that already support PlayStation controllers, or they'll see your controller twice. Games that start through a launcher (EA app, Ubisoft Connect, Battle.net…) work too, and PadPortal switches off when the game closes even if the launcher stays open.</p></details>
+      <details><summary>Does rumble work?</summary>
+        <p>Yes. Rumble from the game is passed back to your DualSense or DualShock 4, and the lightbar (plus the DualSense player lights) shows which player you are. The PS button does nothing by default, because Windows opens Xbox Game Bar for the Xbox button; you can turn that on at the bottom of the PadPortal window.</p></details>
+      <details><summary>ViGEmBus isn't developed any more. Is that a problem?</summary>
+        <p>Its author has retired it, but it's still the standard signed driver for virtual Xbox controllers and works on current Windows 10 and 11. PadPortal installs its final release and checks the download's fingerprint before running it.</p></details>
+      <details><summary>How do I uninstall it?</summary>
+        <p>Click “Uninstall PadPortal…” at the bottom of the PadPortal window, or remove PadPortal from Settings › Apps. The ViGEmBus driver stays installed because other controller apps use it; remove “Nefarius Virtual Gamepad Emulation Bus Driver” from Settings › Apps if nothing else needs it.</p></details>
       <details><summary>Is it free and safe?</summary>
         <p>Yes. PadPortal is free and open source (MIT), and all the code is <a href="https://github.com/brontoguana/PadPortal">on GitHub</a>. Windows may show a SmartScreen warning because the app is new and unsigned.</p></details>
     </section>

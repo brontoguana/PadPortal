@@ -1,0 +1,50 @@
+name: Something isn't working
+description: The controller doesn't work, the game sees it twice, PadPortal won't start, etc.
+labels: [bug]
+body:
+  - type: input
+    id: padportal
+    attributes:
+      label: PadPortal version
+      description: Shown at the bottom of the PadPortal window (for example v0.2.0).
+    validations:
+      required: true
+  - type: dropdown
+    id: controller
+    attributes:
+      label: Controller
+      options: [DualSense (PS5), DualSense Edge, DualShock 4 (PS4), Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connected by
+      options: [USB, Bluetooth]
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game and version
+      description: For Minecraft, the version is on the title screen (bottom right), e.g. Bedrock 1.21.130.
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Click "Open log" at the bottom of the PadPortal window and paste the last part here.
+      render: text

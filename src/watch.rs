@@ -7,6 +7,10 @@
 //!     e.g. the Minecraft Launcher starts the separately packaged Bedrock game),
 //!   * desktop apps: any process running from the game's install folder,
 //!   * and any child of a process we already track.
+//!
+//! Store launchers (Epic, EA app, Ubisoft Connect, Battle.net, GOG Galaxy, Steam) often
+//! stay open after the game closes. They're followed so the games they start are found,
+//! but they never count as "the game", so the controller switches off when the game does.
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -22,11 +26,44 @@ const COMPANIONS: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// Launcher programs (and their helpers) that tend to stay running after a game closes.
+const LAUNCHER_EXES: &[&str] = &[
+    "epicgameslauncher.exe",
+    "epicwebhelper.exe",
+    "eadesktop.exe",
+    "eabackgroundservice.exe",
+    "eaconnect_microsoft.exe",
+    "origin.exe",
+    "originwebhelperservice.exe",
+    "upc.exe",
+    "ubisoftconnect.exe",
+    "uplaywebcore.exe",
+    "uplayservice.exe",
+    "battle.net.exe",
+    "galaxyclient.exe",
+    "galaxyclient helper.exe",
+    "galaxycommunication.exe",
+    "steam.exe",
+    "steamwebhelper.exe",
+    "steamservice.exe",
+];
+
+/// Install folders that only ever contain launcher parts (never games).
+const LAUNCHER_DIRS: &[&str] =
+    &["\\epic games\\launcher\\", "\\electronic arts\\ea desktop\\", "\\battle.net\\", "\\origin\\"];
+
+pub fn is_launcher(path: &Path) -> bool {
+    let p = norm(path);
+    let name = p.rsplit('\\').next().unwrap_or("");
+    LAUNCHER_EXES.contains(&name) || LAUNCHER_DIRS.iter().any(|d| p.contains(d))
+}
+
 pub struct GameWatch {
     families: Vec<String>,
     dirs: Vec<String>,
     exes: Vec<String>,
-    tracked: HashSet<u32>,
+    /// pid -> does it count as "the game is running"? (launchers are followed but don't count)
+    tracked: HashMap<u32, bool>,
     checked: HashMap<u32, String>,
 }
 
@@ -34,8 +71,9 @@ fn norm(p: &Path) -> String {
     p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase()
 }
 
-/// A folder specific enough to mean "this game" (not C:\, Program Files, System32...).
+/// A folder specific enough to mean "this game" (not C:\, C:\Games, Program Files, System32...).
 fn is_specific_dir(dir: &Path) -> bool {
+    use std::path::Component;
     let s = norm(dir);
     let windir = std::env::var("WINDIR").map(|w| w.to_lowercase()).unwrap_or_else(|_| "c:\\windows".into());
     if s.starts_with(&windir) {
@@ -43,7 +81,9 @@ fn is_specific_dir(dir: &Path) -> bool {
     }
     let generic = ["program files", "program files (x86)", "programs", "users", "appdata", "local", "roaming", "bin"];
     let last = dir.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-    dir.components().count() >= 3 && !generic.contains(&last.as_str())
+    // Real folder names only (not the drive or root): "C:\Games" has 1, "C:\Games\Foo" has 2.
+    let depth = dir.components().filter(|c| matches!(c, Component::Normal(_))).count();
+    depth >= 2 && !generic.contains(&last.as_str())
 }
 
 impl GameWatch {
@@ -52,7 +92,7 @@ impl GameWatch {
             families: Vec::new(),
             dirs: Vec::new(),
             exes: Vec::new(),
-            tracked: HashSet::new(),
+            tracked: HashMap::new(),
             checked: HashMap::new(),
         };
         if let Some(fam) = app.package_family() {
@@ -67,7 +107,8 @@ impl GameWatch {
             && target.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false)
         {
             w.exes.push(norm(target));
-            if let Some(dir) = target.parent().filter(|d| is_specific_dir(d)) {
+            // A shortcut straight to a launcher: follow what it starts, but its folder isn't the game.
+            if let Some(dir) = target.parent().filter(|d| is_specific_dir(d) && !is_launcher(target)) {
                 w.dirs.push(format!("{}\\", norm(dir)));
             }
         }
@@ -80,7 +121,8 @@ impl GameWatch {
 
     pub fn track_pid(&mut self, pid: u32) {
         if pid != 0 {
-            self.tracked.insert(pid);
+            let launcher = win::process_identity(pid).0.as_deref().is_some_and(is_launcher);
+            self.tracked.insert(pid, !launcher);
         }
     }
 
@@ -103,31 +145,60 @@ impl GameWatch {
     pub fn running(&mut self) -> bool {
         let procs = win::processes();
         let alive: HashSet<u32> = procs.iter().map(|p| p.pid).collect();
-        self.tracked.retain(|pid| alive.contains(pid));
+        self.tracked.retain(|pid, _| alive.contains(pid));
         self.checked.retain(|pid, _| alive.contains(pid));
 
         // Two passes so children discovered in this snapshot are caught too.
         for _ in 0..2 {
             for p in &procs {
-                if p.pid == 0 || self.tracked.contains(&p.pid) {
-                    continue;
-                }
-                if self.tracked.contains(&p.parent) {
-                    self.tracked.insert(p.pid);
+                if p.pid == 0 || self.tracked.contains_key(&p.pid) {
                     continue;
                 }
                 // Only inspect each process once (keyed by pid + name to survive pid reuse).
-                if self.checked.get(&p.pid) == Some(&p.exe_name) {
+                let child = self.tracked.contains_key(&p.parent);
+                if !child && self.checked.get(&p.pid) == Some(&p.exe_name) {
                     continue;
                 }
                 let (path, family) = win::process_identity(p.pid);
-                if self.matches(path.as_ref(), family.as_ref()) {
-                    self.tracked.insert(p.pid);
+                let launcher = path.as_deref().is_some_and(is_launcher)
+                    || LAUNCHER_EXES.contains(&p.exe_name.to_lowercase().as_str());
+                if child || self.matches(path.as_ref(), family.as_ref()) {
+                    self.tracked.insert(p.pid, !launcher);
                 } else {
                     self.checked.insert(p.pid, p.exe_name.clone());
                 }
             }
         }
-        !self.tracked.is_empty()
+        self.tracked.values().any(|&counts| counts)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn specific_dirs() {
+        assert!(!is_specific_dir(Path::new("C:\\")));
+        assert!(!is_specific_dir(Path::new("C:\\Games")));
+        assert!(!is_specific_dir(Path::new("D:\\Program Files")));
+        assert!(!is_specific_dir(Path::new("C:\\Program Files (x86)")));
+        assert!(!is_specific_dir(Path::new("C:\\Users\\Sam\\AppData\\Local")));
+        assert!(!is_specific_dir(Path::new("C:\\Games\\bin")));
+        assert!(is_specific_dir(Path::new("C:\\Games\\Cool Game")));
+        assert!(is_specific_dir(Path::new("D:\\Program Files\\Cool Game")));
+    }
+
+    #[test]
+    fn launchers() {
+        assert!(is_launcher(Path::new("C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\upc.exe")));
+        assert!(is_launcher(Path::new("C:\\Program Files (x86)\\Battle.net\\Battle.net.exe")));
+        assert!(is_launcher(Path::new("C:\\Program Files\\Electronic Arts\\EA Desktop\\EA Desktop\\EADesktop.exe")));
+        assert!(is_launcher(Path::new("C:\\Program Files (x86)\\Steam\\steam.exe")));
+        // Games installed under a launcher's own folder are still games.
+        assert!(!is_launcher(Path::new(
+            "C:\\Program Files (x86)\\Ubisoft\\Ubisoft Game Launcher\\games\\Some Game\\game.exe"
+        )));
+        assert!(!is_launcher(Path::new("C:\\Program Files (x86)\\GOG Galaxy\\Games\\Foo\\foo.exe")));
     }
 }
