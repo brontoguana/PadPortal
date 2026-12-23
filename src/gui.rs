@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, channel};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -53,8 +53,12 @@ pub fn run() -> eframe::Result {
     eframe::run_native("PadPortal", options, Box::new(move |cc| Ok(Box::new(PadPortal::new(cc, exe)))))
 }
 
-/// Start menu apps with their icons, loaded in the background.
-type LoadedApps = Vec<(StartApp, Option<Rgba>)>;
+/// Start menu apps, loaded in the background: the list first (under a second),
+/// then each app's icon as it's read (that part can take a while with hundreds of apps).
+enum AppsMsg {
+    List(Vec<StartApp>),
+    Icon(String, Option<Rgba>),
+}
 
 struct AppEntry {
     app: StartApp,
@@ -79,7 +83,13 @@ struct PadPortal {
     driver_job: Option<Arc<Mutex<DriverJob>>>,
 
     apps: Vec<AppEntry>,
-    apps_rx: Option<Receiver<LoadedApps>>,
+    app_index: HashMap<String, usize>,
+    apps_loaded: bool,
+    apps_rx: Option<Receiver<AppsMsg>>,
+    /// A program or script the player picked, waiting for them to confirm its name.
+    custom: Option<(StartApp, String)>,
+    /// Scroll the game list into view on the next frame (just opened).
+    reveal_list: bool,
 
     wraps: Vec<Wrap>,
     wrap_tex: HashMap<String, TextureHandle>,
@@ -109,15 +119,18 @@ impl PadPortal {
             win::com_init();
             let mut apps = win::list_start_apps();
             apps.sort_by_key(|a| a.name.to_lowercase());
-            let with_icons: Vec<_> = apps
-                .into_iter()
-                .map(|a| {
-                    let i = games::icon_base(&a, 64);
-                    (a, i)
-                })
-                .collect();
-            let _ = tx.send(with_icons);
+            if tx.send(AppsMsg::List(apps.clone())).is_err() {
+                return;
+            }
             ctx.request_repaint();
+            // Icons: Minecraft first (it's at the top), then alphabetical.
+            apps.sort_by_key(|a| games::minecraft_rank(a).is_none());
+            for a in apps {
+                let icon = games::icon_base(&a, 64);
+                if tx.send(AppsMsg::Icon(a.id, icon)).is_err() {
+                    return;
+                }
+            }
         });
 
         PadPortal {
@@ -128,7 +141,11 @@ impl PadPortal {
             driver_checked: Instant::now(),
             driver_job: None,
             apps: Vec::new(),
+            app_index: HashMap::new(),
+            apps_loaded: false,
             apps_rx: Some(rx),
+            custom: None,
+            reveal_list: false,
             wraps: store::load_wraps(),
             wrap_tex: HashMap::new(),
             wrap_rx: None,
@@ -141,11 +158,27 @@ impl PadPortal {
     }
 
     fn poll(&mut self, ctx: &egui::Context) {
-        if let Some(rx) = &self.apps_rx
-            && let Ok(list) = rx.try_recv()
-        {
-            self.apps = list.into_iter().map(|(app, icon)| AppEntry { app, icon, tex: None }).collect();
-            self.apps_rx = None;
+        if let Some(rx) = &self.apps_rx {
+            loop {
+                match rx.try_recv() {
+                    Ok(AppsMsg::List(list)) => {
+                        self.app_index = list.iter().enumerate().map(|(i, a)| (a.id.clone(), i)).collect();
+                        self.apps = list.into_iter().map(|app| AppEntry { app, icon: None, tex: None }).collect();
+                        self.apps_loaded = true;
+                    }
+                    Ok(AppsMsg::Icon(id, icon)) => {
+                        if let Some(e) = self.app_index.get(&id).and_then(|&i| self.apps.get_mut(i)) {
+                            e.icon = icon;
+                            e.tex = None;
+                        }
+                    }
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        self.apps_rx = None;
+                        break;
+                    }
+                }
+            }
         }
         if let Some(rx) = &self.wrap_rx
             && let Ok(res) = rx.try_recv()
@@ -475,11 +508,12 @@ impl PadPortal {
             }
 
             ui.add_space(8.0);
-            if self.apps_rx.is_some() {
+            if !self.apps_loaded {
                 ui.horizontal(|ui| {
                     ui.add(egui::Spinner::new().color(ACCENT_HI));
                     ui.label(RichText::new("Finding your games...").color(MUTED));
                 });
+                self.other_games(ui, ctx, &[]);
                 return;
             }
 
@@ -511,44 +545,180 @@ impl PadPortal {
                 );
             }
 
-            ui.add_space(6.0);
-            let label = if self.show_all { "Hide other games" } else { "Add another game..." };
-            if subtle_button(ui, label).clicked() {
-                self.show_all = !self.show_all;
+            let wrapped: Vec<String> = self.wraps.iter().map(|w| w.app_id.clone()).collect();
+            self.other_games(ui, ctx, &wrapped);
+        });
+    }
+
+    /// "Add another game..." (searchable Start menu list) and "Choose a program or script...".
+    fn other_games(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, wrapped: &[String]) {
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            if self.apps_loaded {
+                let label = if self.show_all { "Hide other games" } else { "Add another game..." };
+                if subtle_button(ui, label).clicked() {
+                    self.show_all = !self.show_all;
+                    self.reveal_list = self.show_all;
+                }
             }
-            if self.show_all {
-                ui.add(
-                    egui::TextEdit::singleline(&mut self.search)
-                        .hint_text("Search your Start menu")
-                        .desired_width(f32::INFINITY)
-                        .margin(Margin::symmetric(10, 8)),
+            if subtle_button(ui, "Choose a program or script...")
+                .on_hover_text("Pick any .exe, .bat/.cmd script or shortcut that starts your game")
+                .clicked()
+            {
+                self.choose_program();
+            }
+        });
+
+        if let Some((app, name)) = self.custom.clone() {
+            self.custom_row(ui, ctx, app, name);
+        }
+
+        if self.show_all && self.apps_loaded {
+            let search = ui.add(
+                egui::TextEdit::singleline(&mut self.search)
+                    .hint_text("Search your Start menu")
+                    .desired_width(f32::INFINITY)
+                    .margin(Margin::symmetric(10, 8)),
+            );
+            if self.reveal_list {
+                search.request_focus();
+            }
+            let q = self.search.to_lowercase();
+            let idxs: Vec<usize> = self
+                .apps
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| games::minecraft_rank(&e.app).is_none())
+                .filter(|(_, e)| !wrapped.contains(&e.app.id))
+                .filter(|(_, e)| games::is_wrappable(&e.app, &self.exe))
+                .filter(|(_, e)| q.is_empty() || e.app.name.to_lowercase().contains(&q))
+                .map(|(i, _)| i)
+                .collect();
+            if idxs.is_empty() {
+                ui.label(
+                    RichText::new("Nothing matches. Use \"Choose a program or script...\" to pick it yourself.")
+                        .color(MUTED),
                 );
-                let q = self.search.to_lowercase();
-                let idxs: Vec<usize> = self
-                    .apps
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, e)| games::minecraft_rank(&e.app).is_none())
-                    .filter(|(_, e)| !wrapped.contains(&e.app.id))
-                    .filter(|(_, e)| games::is_wrappable(&e.app, &self.exe))
-                    .filter(|(_, e)| q.is_empty() || e.app.name.to_lowercase().contains(&q))
-                    .map(|(i, _)| i)
-                    .collect();
-                egui::ScrollArea::vertical().id_salt("all-apps").max_height(320.0).show(ui, |ui| {
+            }
+            // Most of the window's height, so you can see plenty of games at once.
+            let list_height = (ctx.content_rect().height() - 170.0).max(320.0);
+            egui::ScrollArea::vertical()
+                .id_salt("all-apps")
+                .max_height(list_height)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
                     for idx in idxs {
                         self.app_row(ui, ctx, idx, None, false);
                     }
                 });
-                ui.label(
-                    RichText::new(
-                        "Only add games that don't already work with your PlayStation controller, or the game \
-                         may see it twice. Steam games don't need PadPortal: Steam already handles them.",
-                    )
-                    .size(12.0)
-                    .color(MUTED),
-                );
+            ui.label(
+                RichText::new(
+                    "Only add games that don't already work with your PlayStation controller, or the game \
+                     may see it twice. Steam games don't need PadPortal: Steam already handles them.",
+                )
+                .size(12.0)
+                .color(MUTED),
+            );
+            if self.reveal_list {
+                // Scroll so the search box is at the top and the list fills the window below it.
+                ui.scroll_to_rect(search.rect, Some(Align::TOP));
+                self.reveal_list = false;
             }
-        });
+        }
+    }
+
+    fn choose_program(&mut self) {
+        let Some(path) = win::pick_program() else { return };
+        if !win::is_launchable_file(&path) {
+            self.toast("PadPortal can start .exe programs, .bat or .cmd scripts, and shortcuts (.lnk).".into(), true);
+            return;
+        }
+        let Some(path) = path.to_str().map(str::to_string) else {
+            self.toast("That file's name has characters PadPortal can't use.".into(), true);
+            return;
+        };
+        let Some(app) = win::find_start_app(&path) else {
+            self.toast("PadPortal couldn't open that file.".into(), true);
+            return;
+        };
+        let target = app.target.clone().unwrap_or_else(|| PathBuf::from(&path));
+        if games::is_own_exe(&target, &self.exe) {
+            self.toast("That's PadPortal itself. Pick the game's program instead.".into(), true);
+            return;
+        }
+        let name = app.name.clone();
+        self.custom = Some((app, name));
+    }
+
+    /// The picked program: let the player name it, then add it like any other game.
+    fn custom_row(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, app: StartApp, mut name: String) {
+        let busy = self.busy_wrapping.as_deref() == Some(app.id.as_str());
+        let key = format!("pick:{}", app.id);
+        if !self.wrap_tex.contains_key(&key)
+            && let Some(i) = games::icon_base(&app, 64)
+        {
+            let t = ctx.load_texture(
+                format!("pick-{}", app.id),
+                egui::ColorImage::from_rgba_premultiplied([i.width as usize, i.height as usize], &i.data),
+                TextureOptions::LINEAR,
+            );
+            self.wrap_tex.insert(key.clone(), t);
+        }
+        let tex = self.wrap_tex.get(&key).cloned();
+        let mut add = false;
+        let mut cancel = false;
+        egui::Frame::NONE
+            .fill(CARD_HI)
+            .stroke(Stroke::new(1.0, ACCENT.gamma_multiply(0.6)))
+            .corner_radius(CornerRadius::same(10))
+            .inner_margin(Margin::symmetric(12, 8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    if let Some(t) = tex {
+                        ui.add(egui::Image::new(egui::load::SizedTexture::new(t.id(), [36.0, 36.0])));
+                    }
+                    ui.vertical(|ui| {
+                        ui.label(RichText::new("Name in your Start menu").size(12.0).color(MUTED));
+                        let edit = ui.add(
+                            egui::TextEdit::singleline(&mut name)
+                                .desired_width(ui.available_width() - 150.0)
+                                .margin(Margin::symmetric(8, 5)),
+                        );
+                        if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                            add = true;
+                        }
+                        ui.label(RichText::new(&app.id).size(11.0).color(MUTED));
+                    });
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if busy {
+                            ui.add(egui::Spinner::new().color(ACCENT_HI));
+                        } else if self.busy_wrapping.is_none() {
+                            if subtle_button(ui, "Cancel").clicked() {
+                                cancel = true;
+                            }
+                            if primary_button(ui, "  Add  ").clicked() {
+                                add = true;
+                            }
+                        }
+                    });
+                });
+            });
+        if cancel {
+            self.custom = None;
+            return;
+        }
+        let clean = name.trim().to_string();
+        if add && !clean.is_empty() && self.busy_wrapping.is_none() {
+            let mut app = app;
+            app.name = clean;
+            self.custom = None;
+            self.start_wrap(app);
+            return;
+        }
+        if let Some(c) = &mut self.custom {
+            c.1 = name;
+        }
     }
 
     fn app_row(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, idx: usize, hint: Option<&str>, highlight: bool) {

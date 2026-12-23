@@ -79,7 +79,20 @@ fn is_specific_dir(dir: &Path) -> bool {
     if s.starts_with(&windir) {
         return false;
     }
-    let generic = ["program files", "program files (x86)", "programs", "users", "appdata", "local", "roaming", "bin"];
+    let generic = [
+        "program files",
+        "program files (x86)",
+        "programs",
+        "users",
+        "appdata",
+        "local",
+        "roaming",
+        "bin",
+        "desktop",
+        "documents",
+        "downloads",
+        "onedrive",
+    ];
     let last = dir.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
     // Real folder names only (not the drive or root): "C:\Games" has 1, "C:\Games\Foo" has 2.
     let depth = dir.components().filter(|c| matches!(c, Component::Normal(_))).count();
@@ -103,12 +116,17 @@ impl GameWatch {
                 }
             }
         }
-        if let Some(target) = &app.target
-            && target.extension().map(|e| e.eq_ignore_ascii_case("exe")).unwrap_or(false)
-        {
-            w.exes.push(norm(target));
+        if let Some(target) = &app.target {
+            let ext = target.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            if ext == "exe" {
+                w.exes.push(norm(target));
+            }
+            // A batch script usually starts a game sitting next to it (and may close straight away),
+            // so its folder counts as the game's, just like an .exe's.
             // A shortcut straight to a launcher: follow what it starts, but its folder isn't the game.
-            if let Some(dir) = target.parent().filter(|d| is_specific_dir(d) && !is_launcher(target)) {
+            if matches!(ext.as_str(), "exe" | "bat" | "cmd")
+                && let Some(dir) = target.parent().filter(|d| is_specific_dir(d) && !is_launcher(target))
+            {
                 w.dirs.push(format!("{}\\", norm(dir)));
             }
         }
@@ -185,6 +203,8 @@ mod tests {
         assert!(!is_specific_dir(Path::new("C:\\Program Files (x86)")));
         assert!(!is_specific_dir(Path::new("C:\\Users\\Sam\\AppData\\Local")));
         assert!(!is_specific_dir(Path::new("C:\\Games\\bin")));
+        assert!(!is_specific_dir(Path::new("C:\\Users\\Sam\\Desktop")));
+        assert!(!is_specific_dir(Path::new("C:\\Users\\Sam\\Downloads")));
         assert!(is_specific_dir(Path::new("C:\\Games\\Cool Game")));
         assert!(is_specific_dir(Path::new("D:\\Program Files\\Cool Game")));
     }

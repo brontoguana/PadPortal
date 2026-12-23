@@ -80,6 +80,13 @@ pub fn is_wrappable(app: &StartApp, own_exe: &Path) -> bool {
     }
 }
 
+/// Is `target` PadPortal itself (or one of its "(Controller)" shortcuts' target)?
+pub fn is_own_exe(target: &Path, own_exe: &Path) -> bool {
+    same_file(target, own_exe)
+        || std::env::current_exe().is_ok_and(|me| same_file(target, &me))
+        || target.file_name().is_some_and(|n| n.eq_ignore_ascii_case("padportal.exe"))
+}
+
 fn same_file(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
         (Ok(x), Ok(y)) => x == y,
