@@ -1,6 +1,6 @@
 [package]
 name = "padportal"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 description = "Play Minecraft: Bedrock Edition (or any Windows game) with a PlayStation controller. Pick a game, get a shortcut, done."
 license = "MIT"
