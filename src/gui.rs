@@ -42,14 +42,21 @@ pub fn run() -> eframe::Result {
     let exe = store::install_self();
     let logo = icon::logo(64);
     let icon_data = egui::IconData { rgba: icon::straight_rgba(&logo), width: 64, height: 64 };
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("PadPortal")
-            .with_inner_size([620.0, 780.0])
-            .with_min_inner_size([520.0, 560.0])
-            .with_icon(Arc::new(icon_data)),
-        ..Default::default()
-    };
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("PadPortal")
+        .with_inner_size([620.0, 780.0])
+        .with_min_inner_size([520.0, 400.0])
+        .with_icon(Arc::new(icon_data));
+    // Fit the window above the taskbar and centre it on the screen the mouse is on.
+    // Leave room for the title bar (~32pt) plus a small gap.
+    if let Some((left, top, w, h)) = crate::win::work_area_points() {
+        let width = 620.0_f32.min(w - 16.0);
+        let height = 780.0_f32.min(h - 32.0 - 24.0).max(400.0);
+        let x = left + ((w - width) / 2.0).max(0.0);
+        let y = top + ((h - height - 32.0) / 2.0).max(0.0);
+        viewport = viewport.with_inner_size([width, height]).with_position([x, y]);
+    }
+    let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native("PadPortal", options, Box::new(move |cc| Ok(Box::new(PadPortal::new(cc, exe)))))
 }
 

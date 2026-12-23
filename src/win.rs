@@ -503,3 +503,27 @@ mod tests {
         assert!(!is_file_id("Chrome"));
     }
 }
+
+/// Usable area (excluding the taskbar) of the monitor under the mouse, in egui points:
+/// `(left, top, width, height)`. PadPortal is per-monitor DPI aware, so Win32 gives
+/// physical pixels; dividing by the monitor's scale gives the logical size egui uses.
+pub fn work_area_points() -> Option<(f32, f32, f32, f32)> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTOPRIMARY, MONITORINFO, MonitorFromPoint};
+    use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    unsafe {
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY);
+        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(mon, &mut info).as_bool() {
+            return None;
+        }
+        let (mut dx, mut dy) = (96u32, 96u32);
+        let _ = GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, &mut dx, &mut dy);
+        let s = dy.max(96) as f32 / 96.0;
+        let r = info.rcWork;
+        Some((r.left as f32 / s, r.top as f32 / s, (r.right - r.left) as f32 / s, (r.bottom - r.top) as f32 / s))
+    }
+}
