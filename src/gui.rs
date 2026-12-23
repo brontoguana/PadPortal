@@ -604,9 +604,13 @@ impl PadPortal {
             let list_height = (ctx.content_rect().height() - 170.0).max(320.0);
             egui::ScrollArea::vertical()
                 .id_salt("all-apps")
+                // The outer scroll area only offers what's left on screen, which egui would
+                // squash to its 64 px minimum. Ask for the full height; the window scrolls to it.
+                .min_scrolled_height(list_height)
                 .max_height(list_height)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 2.0;
                     for idx in idxs {
                         self.app_row(ui, ctx, idx, None, false);
                     }
@@ -730,11 +734,12 @@ impl PadPortal {
             .fill(if highlight { CARD_HI } else { Color32::TRANSPARENT })
             .stroke(if highlight { Stroke::new(1.0, ACCENT.gamma_multiply(0.6)) } else { Stroke::NONE })
             .corner_radius(CornerRadius::same(10))
-            .inner_margin(Margin::symmetric(12, 6))
+            .inner_margin(if highlight { Margin::symmetric(12, 6) } else { Margin::symmetric(10, 2) })
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    let size = if highlight { 36.0 } else { 28.0 };
+                let row_h = if highlight { 40.0 } else { 32.0 };
+                ui.allocate_ui_with_layout(vec2(ui.available_width(), row_h), Layout::left_to_right(Align::Center), |ui| {
+                    let size = if highlight { 36.0 } else { 24.0 };
                     match tex {
                         Some(t) => {
                             ui.add(egui::Image::new(egui::load::SizedTexture::new(t.id(), [size, size])));
@@ -743,13 +748,18 @@ impl PadPortal {
                             ui.add_space(size + 8.0);
                         }
                     }
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(&app.name).strong().color(TEXT));
-                        if let Some(h) = hint {
-                            ui.label(RichText::new(h).size(12.0).color(MUTED));
+                    match hint {
+                        Some(h) => {
+                            ui.vertical(|ui| {
+                                ui.label(RichText::new(&app.name).strong().color(TEXT));
+                                ui.label(RichText::new(h).size(12.0).color(MUTED));
+                            });
                         }
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        None => {
+                            ui.label(RichText::new(&app.name).strong().color(TEXT));
+                        }
+                    }
+                    ui.allocate_ui_with_layout(vec2(ui.available_width(), row_h), Layout::right_to_left(Align::Center), |ui| {
                         if busy {
                             ui.add(egui::Spinner::new().color(ACCENT_HI));
                         } else if highlight {
