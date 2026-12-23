@@ -88,8 +88,8 @@ struct PadPortal {
     apps_rx: Option<Receiver<AppsMsg>>,
     /// A program or script the player picked, waiting for them to confirm its name.
     custom: Option<(StartApp, String)>,
-    /// Scroll the game list into view on the next frame (just opened).
-    reveal_list: bool,
+    /// Put the cursor in the search box on the next frame (add screen just opened).
+    focus_search: bool,
 
     wraps: Vec<Wrap>,
     wrap_tex: HashMap<String, TextureHandle>,
@@ -97,7 +97,8 @@ struct PadPortal {
     busy_wrapping: Option<String>,
 
     search: String,
-    show_all: bool,
+    /// Showing the full-window "Add a game" screen instead of the main page.
+    adding: bool,
     settings: store::Settings,
     toast: Option<(String, Instant, bool)>,
 }
@@ -145,13 +146,13 @@ impl PadPortal {
             apps_loaded: false,
             apps_rx: Some(rx),
             custom: None,
-            reveal_list: false,
+            focus_search: false,
             wraps: store::load_wraps(),
             wrap_tex: HashMap::new(),
             wrap_rx: None,
             busy_wrapping: None,
             search: String::new(),
-            show_all: false,
+            adding: false,
             settings: store::load_settings(),
             toast: None,
         }
@@ -190,6 +191,7 @@ impl PadPortal {
                     self.wrap_tex.remove(&w.app_id);
                     self.toast(format!("Added \"{} (Controller)\" to your Start menu.", w.name), false);
                     self.wraps = store::load_wraps();
+                    self.close_add_screen();
                 }
                 Err(e) => self.toast(e, true),
             }
@@ -217,6 +219,17 @@ impl PadPortal {
         }
         // Live controller view + background jobs.
         ctx.request_repaint_after(Duration::from_millis(33));
+    }
+
+    fn open_add_screen(&mut self) {
+        self.adding = true;
+        self.focus_search = true;
+    }
+
+    fn close_add_screen(&mut self) {
+        self.adding = false;
+        self.search.clear();
+        self.custom = None;
     }
 
     fn toast(&mut self, msg: String, error: bool) {
@@ -295,6 +308,10 @@ impl eframe::App for PadPortal {
         egui::CentralPanel::no_frame().frame(egui::Frame::NONE.fill(BG).inner_margin(Margin::same(20))).show(
             ui,
             |ui| {
+                if self.adding {
+                    self.add_screen(ui, &ctx);
+                    return;
+                }
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     // Keep content clear of the scrollbar.
                     egui::Frame::NONE.inner_margin(Margin { left: 0, right: 14, top: 0, bottom: 8 }).show(ui, |ui| {
@@ -513,7 +530,7 @@ impl PadPortal {
                     ui.add(egui::Spinner::new().color(ACCENT_HI));
                     ui.label(RichText::new("Finding your games...").color(MUTED));
                 });
-                self.other_games(ui, ctx, &[]);
+                self.add_game_button(ui);
                 return;
             }
 
@@ -545,27 +562,66 @@ impl PadPortal {
                 );
             }
 
-            let wrapped: Vec<String> = self.wraps.iter().map(|w| w.app_id.clone()).collect();
-            self.other_games(ui, ctx, &wrapped);
+            self.add_game_button(ui);
         });
     }
 
-    /// "Add another game..." (searchable Start menu list) and "Choose a program or script...".
-    fn other_games(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, wrapped: &[String]) {
+    fn add_game_button(&mut self, ui: &mut egui::Ui) {
         ui.add_space(6.0);
+        let label = if self.wraps.is_empty() { "Add a different game..." } else { "Add another game..." };
+        if subtle_button(ui, label)
+            .on_hover_text("Pick from your Start menu, or choose any program or script")
+            .clicked()
+        {
+            self.open_add_screen();
+        }
+    }
+
+    /// Full-window "Add a game" screen: search, pick a program/script, and one list that
+    /// fills the rest of the window (the only scroll area on this screen).
+    fn add_screen(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
+        ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
+        let busy = self.busy_wrapping.is_some();
+        if !busy && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.close_add_screen();
+            return;
+        }
+
         ui.horizontal(|ui| {
-            if self.apps_loaded {
-                let label = if self.show_all { "Hide other games" } else { "Add another game..." };
-                if subtle_button(ui, label).clicked() {
-                    self.show_all = !self.show_all;
-                    self.reveal_list = self.show_all;
-                }
+            if !busy && subtle_button(ui, "  Back  ").on_hover_text("Back to PadPortal (Esc)").clicked() {
+                self.close_add_screen();
             }
+            ui.add_space(4.0);
+            ui.label(RichText::new("Add a game").size(24.0).strong().color(TEXT));
+        });
+        if !self.adding {
+            return;
+        }
+        ui.label(
+            RichText::new(
+                "Pick it from your Start menu, or choose the program or script that starts it. \
+                 Only add games that don't already work with your PlayStation controller, or the game may \
+                 see it twice. Steam games don't need PadPortal: Steam already handles them.",
+            )
+            .color(MUTED),
+        );
+
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), 40.0), Layout::right_to_left(Align::Center), |ui| {
             if subtle_button(ui, "Choose a program or script...")
                 .on_hover_text("Pick any .exe, .bat/.cmd script or shortcut that starts your game")
                 .clicked()
             {
                 self.choose_program();
+            }
+            let search = ui.add(
+                egui::TextEdit::singleline(&mut self.search)
+                    .hint_text("Search your Start menu")
+                    .desired_width(ui.available_width())
+                    .margin(Margin::symmetric(10, 8)),
+            );
+            if self.focus_search {
+                search.request_focus();
+                self.focus_search = false;
             }
         });
 
@@ -573,62 +629,48 @@ impl PadPortal {
             self.custom_row(ui, ctx, app, name);
         }
 
-        if self.show_all && self.apps_loaded {
-            let search = ui.add(
-                egui::TextEdit::singleline(&mut self.search)
-                    .hint_text("Search your Start menu")
-                    .desired_width(f32::INFINITY)
-                    .margin(Margin::symmetric(10, 8)),
-            );
-            if self.reveal_list {
-                search.request_focus();
-            }
-            let q = self.search.to_lowercase();
-            let idxs: Vec<usize> = self
-                .apps
-                .iter()
-                .enumerate()
-                .filter(|(_, e)| games::minecraft_rank(&e.app).is_none())
-                .filter(|(_, e)| !wrapped.contains(&e.app.id))
-                .filter(|(_, e)| games::is_wrappable(&e.app, &self.exe))
-                .filter(|(_, e)| q.is_empty() || e.app.name.to_lowercase().contains(&q))
-                .map(|(i, _)| i)
-                .collect();
-            if idxs.is_empty() {
-                ui.label(
-                    RichText::new("Nothing matches. Use \"Choose a program or script...\" to pick it yourself.")
-                        .color(MUTED),
-                );
-            }
-            // Most of the window's height, so you can see plenty of games at once.
-            let list_height = (ctx.content_rect().height() - 170.0).max(320.0);
-            egui::ScrollArea::vertical()
-                .id_salt("all-apps")
-                // The outer scroll area only offers what's left on screen, which egui would
-                // squash to its 64 px minimum. Ask for the full height; the window scrolls to it.
-                .min_scrolled_height(list_height)
-                .max_height(list_height)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    for idx in idxs {
-                        self.app_row(ui, ctx, idx, None, false);
-                    }
-                });
-            ui.label(
-                RichText::new(
-                    "Only add games that don't already work with your PlayStation controller, or the game \
-                     may see it twice. Steam games don't need PadPortal: Steam already handles them.",
-                )
-                .size(12.0)
-                .color(MUTED),
-            );
-            if self.reveal_list {
-                // Scroll so the search box is at the top and the list fills the window below it.
-                ui.scroll_to_rect(search.rect, Some(Align::TOP));
-                self.reveal_list = false;
-            }
+        if !self.apps_loaded {
+            ui.horizontal(|ui| {
+                ui.add(egui::Spinner::new().color(ACCENT_HI));
+                ui.label(RichText::new("Finding your games...").color(MUTED));
+            });
+            return;
         }
+
+        let wrapped: Vec<String> = self.wraps.iter().map(|w| w.app_id.clone()).collect();
+        let q = self.search.to_lowercase();
+        let mut idxs: Vec<(bool, usize)> = self
+            .apps
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| !wrapped.contains(&e.app.id))
+            .filter(|(_, e)| games::is_wrappable(&e.app, &self.exe) || games::minecraft_rank(&e.app).is_some())
+            .filter(|(_, e)| q.is_empty() || e.app.name.to_lowercase().contains(&q))
+            .map(|(i, e)| (games::minecraft_rank(&e.app).is_none(), i))
+            .collect();
+        idxs.sort_by_key(|&(not_mc, _)| not_mc); // Minecraft first, otherwise alphabetical
+        if idxs.is_empty() {
+            ui.label(
+                RichText::new("Nothing matches. Use \"Choose a program or script...\" to pick it yourself.")
+                    .color(MUTED),
+            );
+            return;
+        }
+
+        egui::Frame::NONE
+            .fill(CARD)
+            .corner_radius(CornerRadius::same(12))
+            .inner_margin(Margin { left: 6, right: 2, top: 6, bottom: 6 })
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical().id_salt("all-apps").auto_shrink([false, false]).show(ui, |ui| {
+                    egui::Frame::NONE.inner_margin(Margin { left: 0, right: 12, top: 0, bottom: 0 }).show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        for (_, idx) in idxs {
+                            self.app_row(ui, ctx, idx, None, false);
+                        }
+                    });
+                });
+            });
     }
 
     fn choose_program(&mut self) {

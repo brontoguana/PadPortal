@@ -101,7 +101,7 @@ The PS button is off by default because Windows opens Xbox Game Bar when it sees
 ### Other games
 
 PadPortal is built for Minecraft first, but works with any game that supports Xbox controllers and not
-PlayStation ones. Click **Add another game...** and pick it from your Start menu, or click **Choose a program or script...** to pick any `.exe`, `.bat`/`.cmd` script or shortcut that starts it.
+PlayStation ones. Click **Add another game...** to open the add screen, then pick it from your Start menu or click **Choose a program or script...** to pick any `.exe`, `.bat`/`.cmd` script or shortcut that starts it.
 
 - Don't add games that already support PlayStation controllers: they'd see your controller twice.
 - Steam games don't need PadPortal, because Steam already handles PlayStation controllers for those.
